@@ -17,12 +17,12 @@ Gem::Specification.new do |spec|
   end
   spec.require_paths = ["lib"]
 
-  spec.add_dependency "trailblazer-circuit", "~> 1.0"
+  spec.add_dependency "trailblazer-circuit", "~> 3.0"
   spec.add_development_dependency "bundler"
   spec.add_development_dependency "minitest", "~> 5.0"
   spec.add_development_dependency "minitest-line"
   spec.add_development_dependency "rake"
-  spec.add_development_dependency "trailblazer-core-utils", ">= 0.0.10", "< 0.1.0"
+  spec.add_development_dependency "trailblazer-core-utils", ">= 0.0.11", "< 0.1.0"
 
   spec.required_ruby_version = ">= 3.3.0"
 end
