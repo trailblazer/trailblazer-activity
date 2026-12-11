@@ -14,7 +14,7 @@ module Trailblazer
         end
       end
 
-      def self.build(provider, id: :invoke_step, binary: true, options: {}, dynamic_exec_context: false, **options_for_node)
+      def self.build(provider, binary: true, options: {}, dynamic_exec_context: false, **options_for_node)
         adapter, requires_exec_context =
           provider.is_a?(Symbol) ? [Circuit::Task::Adapter::StepInterface::InstanceMethod, true] : [Circuit::Task::Adapter::StepInterface]
 
@@ -45,7 +45,7 @@ module Trailblazer
         )
 
         options_for_node.merge!(
-          copy_from_outer_ctx: [:target_ctx], # TODO: if you want a "runtime exec_context", you need to add {:exec_context} here.
+          copy_from_outer_ctx: [:target_ctx],
           copy_to_outer_ctx: [:target_ctx],
           exec_context: exec_context, # this will always scope the node.
         )
