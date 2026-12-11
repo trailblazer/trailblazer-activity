@@ -14,9 +14,19 @@ module Trailblazer
         end
       end
 
-      def self.build(provider, binary: true, options: {}, dynamic_exec_context: false, **options_for_node)
+      ADAPTERS_FOR_STEP = {
+        instance_method: Circuit::Task::Adapter::StepInterface::InstanceMethod,
+        callable: Circuit::Task::Adapter::StepInterface
+      }
+
+      ADAPTERS_FOR_LIB = {
+        instance_method: Circuit::Task::Adapter::LibInterface::InstanceMethod,
+        callable: Circuit::Task::Adapter::LibInterface
+      }
+
+      def self.build(provider, id: nil, binary: true, options: {}, dynamic_exec_context: false, adapters: ADAPTERS_FOR_STEP, **options_for_node)
         adapter, requires_exec_context =
-          provider.is_a?(Symbol) ? [Circuit::Task::Adapter::StepInterface::InstanceMethod, true] : [Circuit::Task::Adapter::StepInterface]
+          provider.is_a?(Symbol) ? [adapters.fetch(:instance_method), true] : [adapters.fetch(:callable)]
 
         if requires_exec_context
           if dynamic_exec_context # FIXME: test this flag
@@ -39,14 +49,14 @@ module Trailblazer
       end
 
       # A "static" Step means we set the {:exec_context} at compile-time.
-      def self.options_for_static(options, exec_context:, **options_for_node)
+      def self.options_for_static(options, exec_context:, copy_to_outer_ctx: [:target_ctx], copy_from_outer_ctx: [:target_ctx], **options_for_node)
         options = options.merge(
           requires_exec_context: true # TODO: {static_exec_context: true}
         )
 
         options_for_node.merge!(
-          copy_from_outer_ctx: [:target_ctx],
-          copy_to_outer_ctx: [:target_ctx],
+          copy_from_outer_ctx: copy_from_outer_ctx,
+          copy_to_outer_ctx: copy_to_outer_ctx, # FIXME: test this variable!
           exec_context: exec_context, # this will always scope the node.
         )
 

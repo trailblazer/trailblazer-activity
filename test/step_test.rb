@@ -27,7 +27,7 @@ class StepTest < Minitest::Spec
     assert_equal lib_ctx, {a: 1, target_ctx: {seq: [:a]}}
   end
 
-  it "uses flow_options[:application_ctx] as target_ctx and returns a binary signal" do
+  it "uses lib_ctx[:target_ctx] as target_ctx and returns a binary signal" do
     my_node = Trailblazer::Activity::Step.build(:a, exec_context: my_exec_context)
 
     lib_ctx, flow_options, signal = assert_run node: my_node, seq: [:a],
@@ -94,7 +94,7 @@ class StepTest < Minitest::Spec
 
   it "{binary: false} produces a 1-step node, no circuit (quite shitty test)" do
     my_node = Trailblazer::Activity::Step.build(:a, binary: false, exec_context: my_exec_context)
-    pp my_node
+    # pp my_node
     assert_equal my_node.task, :a # not a Circuit.
   end
 
@@ -111,6 +111,90 @@ class StepTest < Minitest::Spec
       terminus: my_signal,
       seq: nil,
       target_ctx: {signals: [0, my_signal, 2]}
+  end
+
+  def my_lib_interface_provider(lib_ctx, flow_options, signal, target_ctx:, **)
+    lib_ctx = lib_ctx.merge(target_ctx: target_ctx.merge(original_signal: signal))
+
+    return lib_ctx, flow_options, Object
+  end
+
+  it "the {:adapters} option allows using LibInterface adapter for the provider" do
+    my_node = Trailblazer::Activity::Step.build(
+      method(:my_lib_interface_provider),
+      adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB,
+      binary: false
+    )
+
+    lib_ctx, _ = assert_run node: my_node, seq: [], terminus: Object, signal: Module,
+      expected_ctx_variables: {original_signal: Module}
+  end
+
+  it "the {:adapters} option allows using LibInterface::InstanceMethod adapter for the provider" do
+    my_node = Trailblazer::Activity::Step.build(
+      :my_lib_interface_provider,
+      adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB,
+      binary: false,
+      exec_context: self
+    )
+
+    lib_ctx, _ = assert_run node: my_node, seq: [], terminus: Object, signal: Module,
+      expected_ctx_variables: {original_signal: Module}
+  end
+
+  describe "LibInterface" do
+    let(:my_exec_context) do
+      Module.new do
+        def self.a(lib_ctx, flow_options, signal, seq_in_lib_ctx:, **)
+          lib_ctx = lib_ctx.merge(seq_in_lib_ctx: seq_in_lib_ctx + [:a])
+
+          return lib_ctx, flow_options, signal
+        end
+      end
+    end
+
+    it "it accepts {:copy_from_outer_ctx} and {:copy_to_outer_ctx} when using {:exec_context} and scoping" do
+      my_node = Trailblazer::Activity::Step.build(
+        :a,
+        adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB,
+        binary: false,
+        exec_context: my_exec_context,
+        copy_from_outer_ctx: [:seq_in_lib_ctx],
+        copy_to_outer_ctx: [:seq_in_lib_ctx]
+      )
+
+      lib_ctx, _ = assert_run node: my_node, seq: [], seq_in_lib_ctx: []
+      assert_equal lib_ctx[:seq_in_lib_ctx], [:a]
+    end
+
+    it "{:copy_from_outer_ctx} can break if doesn't allow required variables" do
+      my_node = Trailblazer::Activity::Step.build(
+        :a,
+        adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB,
+        binary: false,
+        exec_context: my_exec_context,
+        copy_from_outer_ctx: [],
+      )
+
+      error = assert_raises ArgumentError do
+        lib_ctx, _ = assert_run node: my_node, seq: [], seq_in_lib_ctx: []
+      end
+
+      assert_equal error.message, %(missing keyword: :seq_in_lib_ctx)
+    end
+
+    it "accepts {:copy_to_outer_ctx} when using {:exec_context}" do
+      my_node = Trailblazer::Activity::Step.build(
+        :a,
+        adapters: Trailblazer::Activity::Step::ADAPTERS_FOR_LIB,
+        binary: false,
+        exec_context: my_exec_context,
+        copy_from_outer_ctx: [:seq_in_lib_ctx],
+        copy_to_outer_ctx: []
+      )
+
+      lib_ctx, _ = assert_run node: my_node, seq: [], seq_in_lib_ctx: []
+    end
   end
 
   it "doesn't rely on {target_ctx} mutability and writes the {target_ctx} back to {lib_ctx}" do
